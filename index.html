@@ -589,7 +589,7 @@ html.lenis,.lenis.lenis-smooth{scroll-behavior:auto!important}
       </div>
       <p><b>E-pošta</b><small><a href="mailto:prirodnikamenrakic7@gmail.com">prirodnikamenrakic7@gmail.com</a></small></p>
     </div>
-    <form id="f" novalidate action="https://api.web3forms.com/submit" method="POST">
+    <form id="f" novalidate action="https://script.google.com/macros/s/AKfycbzK3l3fvJttpWayX7tM50i7Y63XQI_NE4-qwDxU5f7EkXY6ItMCpI-b6y9VgI8LM80z6w/exec" method="POST">
       <label>Ime i prezime<input name="ime" autocomplete="name" required></label>
       <label>Telefon ili e-pošta<input name="kontakt" autocomplete="email" required></label>
       <label>Šta vas zanima
@@ -779,12 +779,12 @@ html.lenis,.lenis.lenis-smooth{scroll-behavior:auto!important}
 /* ===== PODESITE OVDE =====
    tel / telPrikaz: pravi broj telefona (tel u formatu +3816...)
    email: adresa na koju stižu upiti
-   web3formsKey: besplatan ključ sa web3forms.com (unesete e-poštu, ključ stigne mejlom).
-   Dok je ključ prazan, forma otvara e-poštu posetioca sa već popunjenom porukom. */
-var KONTAKT={tel:'+381638195890',telPrikaz:'063 819 5890',email:'prirodnikamenrakic7@gmail.com',web3formsKey:'4cb3c0fa-291d-44b0-9240-eec41a95843e'};
+   skripta: adresa Google Apps Script-a (…/exec) na nalogu za upite; upite šalje vaš Gmail sam sebi, pa ne idu u spam,
+            i upisuju se u Google tabelu „Upiti sa sajta Prirodni kamen Rakić“ (kod skripte: „skripta-za-upite (Google Apps Script).js“)
+   Ako je skripta prazna, forma otvara e-poštu posetioca sa već popunjenom porukom. */
+var KONTAKT={tel:'+381638195890',telPrikaz:'063 819 5890',email:'prirodnikamenrakic7@gmail.com',skripta:'https://script.google.com/macros/s/AKfycbzK3l3fvJttpWayX7tM50i7Y63XQI_NE4-qwDxU5f7EkXY6ItMCpI-b6y9VgI8LM80z6w/exec'};
 document.querySelectorAll('[data-tel],.tel-link').forEach(function(a){a.href='tel:'+KONTAKT.tel});
 document.querySelectorAll('[data-viber]').forEach(function(a){a.href='viber://chat?number='+encodeURIComponent(KONTAKT.tel)});
-if(/[?&]upit=poslat/.test(location.search)){document.getElementById('ok').style.display='block';history.replaceState(null,'',location.pathname+'#kontakt');}
 document.querySelectorAll('[data-wa]').forEach(function(a){a.href='https://wa.me/'+KONTAKT.tel.replace(/\D/g,'')});
 document.getElementById('f').addEventListener('submit',function(e){
   e.preventDefault();
@@ -795,20 +795,18 @@ document.getElementById('f').addEventListener('submit',function(e){
   var txt='Ime: '+f.ime.value+'\nKontakt: '+f.kontakt.value+'\nUsluga: '+f.usluga.value+'\n\n'+f.poruka.value;
   var mail='mailto:'+KONTAKT.email+'?subject='+encodeURIComponent('Upit sa sajta: '+f.usluga.value)+'&body='+encodeURIComponent(txt);
   function fail(){er.innerHTML='Upit nije poslat. Pozovite nas na <a href="tel:'+KONTAKT.tel+'">'+KONTAKT.telPrikaz+'</a> ili <a href="'+mail+'">pošaljite e-poštu</a>.';er.style.display='block';b.disabled=false;b.textContent='Pošalji upit';}
-  if(!KONTAKT.web3formsKey){location.href=mail;return;}
+  function done(){ok.style.display='block';f.reset();b.disabled=false;b.textContent='Pošalji upit';}
+  if(!KONTAKT.skripta){location.href=mail;return;}
   b.disabled=true;b.textContent='Šaljem…';
-  fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({access_key:KONTAKT.web3formsKey,subject:'Upit sa sajta: '+f.usluga.value,from_name:'Sajt Prirodni kamen Rakić',ime:f.ime.value,kontakt:f.kontakt.value,usluga:f.usluga.value,poruka:f.poruka.value})})
-  .then(function(r){return r.json().then(function(d){return {d:d}})},function(){return {mreza:true}})
-  .then(function(x){
-    if(x.mreza){
-      /* Pregledač je blokirao zahtev (npr. fajl otvoren sa diska ili pregled u ugrađenom okviru):
-         šaljemo istu formu klasično, što pregledači ne blokiraju. */
-      var add=function(n,v){var i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.appendChild(i)};
-      add('access_key',KONTAKT.web3formsKey);add('subject','Upit sa sajta: '+f.usluga.value);add('from_name','Sajt Prirodni kamen Rakić');
-      if(/^https?:/.test(location.protocol))add('redirect',location.href.split('#')[0].split('?')[0]+'?upit=poslat#kontakt');
-      HTMLFormElement.prototype.submit.call(f);return;
-    }
-    if(!x.d||!x.d.success)throw 0;ok.style.display='block';f.reset();b.disabled=false;b.textContent='Pošalji upit';
+  /* Google Apps Script: upit šalje vaš Gmail nalog sam sebi */
+  fetch(KONTAKT.skripta,{method:'POST',body:new URLSearchParams({ime:f.ime.value,kontakt:f.kontakt.value,usluga:f.usluga.value,poruka:f.poruka.value})})
+  .then(function(r){return r.json().then(function(d){if(!d||!d.success)throw 0;done()})},function(){
+    /* pregledač nije pustio zahtev (npr. pregled u ugrađenom okviru): ista forma ide klasično, kroz skriven okvir */
+    var fr=document.getElementById('f-okvir');
+    if(!fr){fr=document.createElement('iframe');fr.name=fr.id='f-okvir';fr.hidden=true;fr.title='Slanje upita';document.body.appendChild(fr);}
+    fr.onload=function(){fr.onload=null;done()};
+    f.action=KONTAKT.skripta;f.method='POST';f.target='f-okvir';
+    HTMLFormElement.prototype.submit.call(f);
   }).catch(fail);
 });
 var T=document.title,home=document.getElementById('home'),pg=document.getElementById('pg'),sv=document.getElementById('sv'),ab=document.getElementById('ab'),
